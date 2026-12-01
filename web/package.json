@@ -1,0 +1,28 @@
+{
+  "name": "voiceguard-web",
+  "private": true,
+  "version": "1.0.0",
+  "description": "VoiceGuard web and Android client: uploads a recording to the VoiceGuard API and shows the verdict and segment labels",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "check:prod": "node scripts/check-dist.mjs",
+    "android:sync": "vite build && cap sync android",
+    "android:assets": "node scripts/make-icon.mjs && capacitor-assets generate --android --iconBackgroundColor \"#0a0f1a\" --iconBackgroundColorDark \"#0a0f1a\" --splashBackgroundColor \"#0a0f1a\" --splashBackgroundColorDark \"#0a0f1a\"",
+    "android:debug": "vite build && cap sync android && cd android && gradlew.bat assembleDebug",
+    "android:release": "vite build && cap sync android && cd android && gradlew.bat assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.3.7",
+    "@capacitor/core": "^8.3.7",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.3.7",
+    "vite": "^8.4.0"
+  }
+}

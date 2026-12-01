@@ -64,6 +64,13 @@ API example:
 curl -F "file=@clip.wav" "http://127.0.0.1:8000/predict?timeline=true"
 ```
 
+## Website and Android app (free deployment)
+
+The same detector (E7a verdict + T1 segment labels) can be served for free from a Hugging Face ZeroGPU Space
+(`deploy/hf-space/`), with a static client (`web/`) published on Cloudflare Pages and packaged as an Android app
+with Capacitor (`web/android`, package `com.voiceguard.app`). See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md),
+[ANDROID_SETUP.md](ANDROID_SETUP.md) and [PRODUCTION_SETUP.md](PRODUCTION_SETUP.md).
+
 ## How it works
 
 ```mermaid
