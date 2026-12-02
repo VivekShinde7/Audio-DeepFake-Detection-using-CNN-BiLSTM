@@ -1,0 +1,11 @@
+.venv*
+deepfake_env
+runs
+.cache
+experiments
+data
+legacy
+docs/paper
+explanations
+.git
+**/__pycache__

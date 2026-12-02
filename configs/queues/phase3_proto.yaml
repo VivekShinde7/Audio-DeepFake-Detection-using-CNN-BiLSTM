@@ -1,0 +1,107 @@
+# Phase 3 prototype (about 5 h, user decision 2026-11-21): seed 42 only, shortened schedules
+# (E6b 15, RawNet2 12, WavLM 2, AASIST 3 epochs). LCNN s42 is already done (full schedule).
+# The full 3-seed queues (phase3_p31_p32.yaml, phase3_p33_final.yaml) are kept for the later upgrade;
+# these shortened runs must be deleted first, since the queue skips finished run folders.
+- train:
+    config: configs/experiments/e6b_crnn_seres_asp.yaml
+    seed: 42
+    max_epochs: 15
+- evaluate:
+    run: e6b_crnn_seres_asp_s42
+- evaluate:
+    run: e6b_crnn_seres_asp_s42
+    tag: robustdev
+    n_boot: 0
+    sets:
+    - asvspoof2019_la_robustdev_clean:test
+    - asvspoof2019_la_robustdev_mp3_51k:test
+    - asvspoof2019_la_robustdev_mp3_19k:test
+    - asvspoof2019_la_robustdev_opus_84k:test
+    - asvspoof2019_la_robustdev_opus_10k:test
+    - asvspoof2019_la_robustdev_telephone:test
+    - asvspoof2019_la_robustdev_white_20db:test
+    - asvspoof2019_la_robustdev_white_10db:test
+    - asvspoof2019_la_robustdev_white_5db:test
+    - asvspoof2019_la_robustdev_pink_10db:test
+- evaluate:
+    run: e6b_crnn_seres_asp_s42
+    tag: robust
+    sets:
+    - asvspoof2019_la_robust_clean:test
+    - asvspoof2019_la_robust_mp3_51k:test
+    - asvspoof2019_la_robust_mp3_19k:test
+    - asvspoof2019_la_robust_opus_84k:test
+    - asvspoof2019_la_robust_opus_10k:test
+    - asvspoof2019_la_robust_telephone:test
+    - asvspoof2019_la_robust_white_20db:test
+    - asvspoof2019_la_robust_white_10db:test
+    - asvspoof2019_la_robust_white_5db:test
+    - asvspoof2019_la_robust_pink_10db:test
+- train:
+    config: configs/experiments/e5b_rawnet2.yaml
+    seed: 42
+    max_epochs: 12
+- evaluate:
+    run: e5b_rawnet2_s42
+- evaluate:
+    run: e5b_rawnet2_s42
+    tag: robustdev
+    n_boot: 0
+    sets:
+    - asvspoof2019_la_robustdev_clean:test
+    - asvspoof2019_la_robustdev_mp3_51k:test
+    - asvspoof2019_la_robustdev_mp3_19k:test
+    - asvspoof2019_la_robustdev_opus_84k:test
+    - asvspoof2019_la_robustdev_opus_10k:test
+    - asvspoof2019_la_robustdev_telephone:test
+    - asvspoof2019_la_robustdev_white_20db:test
+    - asvspoof2019_la_robustdev_white_10db:test
+    - asvspoof2019_la_robustdev_white_5db:test
+    - asvspoof2019_la_robustdev_pink_10db:test
+- evaluate:
+    run: e5b_rawnet2_s42
+    tag: robust
+    sets:
+    - asvspoof2019_la_robust_clean:test
+    - asvspoof2019_la_robust_mp3_51k:test
+    - asvspoof2019_la_robust_mp3_19k:test
+    - asvspoof2019_la_robust_opus_84k:test
+    - asvspoof2019_la_robust_opus_10k:test
+    - asvspoof2019_la_robust_telephone:test
+    - asvspoof2019_la_robust_white_20db:test
+    - asvspoof2019_la_robust_white_10db:test
+    - asvspoof2019_la_robust_white_5db:test
+    - asvspoof2019_la_robust_pink_10db:test
+- train:
+    config: configs/experiments/e7a_wavlm_crnn.yaml
+    seed: 42
+    max_epochs: 2
+- evaluate:
+    run: e7a_wavlm_crnn_s42
+- evaluate:
+    run: e7a_wavlm_crnn_s42
+    tag: robustdev
+    n_boot: 0
+    sets:
+    - asvspoof2019_la_robustdev_clean:test
+    - asvspoof2019_la_robustdev_mp3_51k:test
+    - asvspoof2019_la_robustdev_mp3_19k:test
+    - asvspoof2019_la_robustdev_opus_84k:test
+    - asvspoof2019_la_robustdev_opus_10k:test
+    - asvspoof2019_la_robustdev_telephone:test
+    - asvspoof2019_la_robustdev_white_20db:test
+    - asvspoof2019_la_robustdev_white_10db:test
+    - asvspoof2019_la_robustdev_white_5db:test
+    - asvspoof2019_la_robustdev_pink_10db:test
+- train:
+    config: configs/experiments/e5c_aasist.yaml
+    seed: 42
+    max_epochs: 3
+- evaluate:
+    run: e5c_aasist_s42
+- script:
+  - scripts/ensemble/fuse_scores.py
+- script:
+  - scripts/evaluation/efficiency.py
+- script:
+  - scripts/evaluation/make_tables_p3.py

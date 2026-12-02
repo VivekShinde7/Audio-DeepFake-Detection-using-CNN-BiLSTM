@@ -1,0 +1,9 @@
+# Paths inside the Space bundle (copied to configs/paths.yaml by scripts/deploy/build_space.py).
+# No datasets are used for inference; the entries only satisfy adfd.paths.load_paths.
+datasets:
+  asvspoof2019_la: /nonexistent/asvspoof2019_la
+  in_the_wild: /nonexistent/in_the_wild
+  deep_voice: /nonexistent/deep_voice
+manifests_dir: data/manifests
+cache_dir: .cache
+runs_dir: ${VOICEGUARD_RUNS_DIR}     # set by app.py (default: ./runs, filled from the weights repo)
