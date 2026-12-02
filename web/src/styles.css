@@ -3,7 +3,10 @@
 :root{--bg:#0a0f1a;--panel:#111827;--panel2:#0d1524;--raise:#152033;--line:#1f2a3c;--line2:#2b3a52;--text:#e6ebf2;
   --mute:#8b98ad;--dim:#5d6b82;--cyan:#22d3ee;--real:#34d399;--syn:#f87171;--amber:#fbbf24;--grey:#64748b;
   --ease:cubic-bezier(.2,.8,.2,1);--r:12px;
-  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+  /* status / navigation bar insets: Capacitor 8 injects --safe-area-inset-* on Android (edge-to-edge is
+     mandatory from Android 15/16); browsers use env() */
+  --sat:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));
+  --sal:var(--safe-area-inset-left,env(safe-area-inset-left,0px));--sar:var(--safe-area-inset-right,env(safe-area-inset-right,0px))}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -21,16 +24,19 @@ code{font-family:"JetBrains Mono",monospace;font-size:.85em;background:var(--rai
 /* top bar */
 .topbar{position:sticky;top:0;z-index:5;background:rgba(10,15,26,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
   border-bottom:1px solid var(--line);padding-top:var(--sat)}
+/* Android app: an opaque bar, so nothing scrolls visibly under the (transparent) system status bar */
+html.native .topbar{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
+html.native body{padding-left:var(--sal);padding-right:var(--sar)}
 .topbar-in{display:flex;align-items:center;justify-content:space-between;gap:12px;height:60px}
 .brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-weight:700;font-size:1.08rem;letter-spacing:-.01em}
 .conn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);background:var(--panel2);color:var(--mute);
   border-radius:999px;padding:6px 12px;font:600 .76rem/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .conn .dot{width:8px;height:8px;border-radius:50%;background:var(--grey)}
-.conn[data-state=online]{color:var(--real)} .conn[data-state=online] .dot{background:var(--real)}
-.conn[data-state=waking],.conn[data-state=checking]{color:var(--amber)}
-.conn[data-state=waking] .dot,.conn[data-state=checking] .dot{background:var(--amber);animation:pulse 1.4s ease-out infinite}
-.conn[data-state=offline],.conn[data-state=error],.conn[data-state=nourl],.conn[data-state=noconn]{color:var(--syn)}
-.conn[data-state=offline] .dot,.conn[data-state=error] .dot,.conn[data-state=nourl] .dot,.conn[data-state=noconn] .dot{background:var(--syn)}
+.conn[data-state=online],.conn[data-state=device]{color:var(--real)} .conn[data-state=online] .dot,.conn[data-state=device] .dot{background:var(--real)}
+.conn[data-state=waking],.conn[data-state=checking],.conn[data-state=deviceload]{color:var(--amber)}
+.conn[data-state=waking] .dot,.conn[data-state=checking] .dot,.conn[data-state=deviceload] .dot{background:var(--amber);animation:pulse 1.4s ease-out infinite}
+.conn[data-state=offline],.conn[data-state=error],.conn[data-state=deviceerr],.conn[data-state=nourl],.conn[data-state=noconn]{color:var(--syn)}
+.conn[data-state=offline] .dot,.conn[data-state=error] .dot,.conn[data-state=deviceerr] .dot,.conn[data-state=nourl] .dot,.conn[data-state=noconn] .dot{background:var(--syn)}
 
 /* header */
 .hdr{padding:34px 0 20px}

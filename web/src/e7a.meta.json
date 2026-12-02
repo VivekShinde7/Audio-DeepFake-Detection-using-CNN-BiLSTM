@@ -1,0 +1,71 @@
+{
+ "model": "e7a_wavlm_crnn_s42",
+ "label": "WavLM + CNN-BiLSTM-Att (E7a)",
+ "sample_rate": 16000,
+ "crop": 64000,
+ "hop": 16000,
+ "pad_mode": "repeat",
+ "trim_top_db": 40.0,
+ "trim_frame": 400,
+ "trim_hop": 160,
+ "decision_p": 0.5,
+ "calibration": {
+  "a": 0.7055116971934193,
+  "b": -0.0011252906491638474
+ },
+ "trust": [
+  {
+   "level": "very low",
+   "advice": "The score is close to the 50% line: treat this as undecided and check the recording by other means.",
+   "heldout_accuracy_pct": {
+    "ASVspoof eval": 47.3,
+    "In-the-Wild": 52.1
+   }
+  },
+  {
+   "level": "low",
+   "advice": "A usable hint, not proof. Listen to the flagged segments.",
+   "heldout_accuracy_pct": {
+    "ASVspoof eval": 48.3,
+    "In-the-Wild": 53.3
+   }
+  },
+  {
+   "level": "medium",
+   "advice": "A usable hint, not proof. Listen to the flagged segments.",
+   "heldout_accuracy_pct": {
+    "ASVspoof eval": 47.7,
+    "In-the-Wild": 58.6
+   }
+  },
+  {
+   "level": "high",
+   "advice": "The score is far from the line: the strongest kind of verdict this model gives, still not proof.",
+   "heldout_accuracy_pct": {
+    "ASVspoof eval": 52.8,
+    "In-the-Wild": 67.9
+   }
+  },
+  {
+   "level": "very high",
+   "advice": "The score is far from the line: the strongest kind of verdict this model gives, still not proof.",
+   "heldout_accuracy_pct": {
+    "ASVspoof eval": 87.7,
+    "In-the-Wild": 94.6
+   }
+  }
+ ],
+ "t1": {
+  "model": "t1_wavlm_crnn_temporal_s42",
+  "frame_s": 0.16,
+  "frame_hop": 2560,
+  "extra": 400,
+  "win_frames": 25,
+  "hop_frames": 12,
+  "speech_min_frac": 0.3,
+  "calibration": {
+   "a": 0.8708883408453044,
+   "b": 0.6633368251399644
+  }
+ }
+}

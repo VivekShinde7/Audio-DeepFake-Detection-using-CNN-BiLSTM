@@ -1,6 +1,7 @@
 // VoiceGuard client: upload -> API -> verdict, segment waveform, score chart, segment list with playback.
-// Everything shown comes from the API response (the real E7a + T1 models); nothing is simulated here.
+// Everything shown comes from the real E7a model: on the phone (local.js, Android app) or from the API (website).
 import { API_BASE, ApiError, analyse, health } from "./api.js";
+import { analyseLocal, available as localAvailable, loadModel } from "./local.js";
 import { drawChart, drawWave, peaks } from "./draw.js";
 import { initNative } from "./native.js";
 
@@ -9,6 +10,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const fmtT = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${m}:${(s - 60 * m).toFixed(1).padStart(4, "0")}`; };
 const pct = (p, d = 1) => `${(100 * p).toFixed(d)}%`;
 const ALLOWED = [".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aac"];
+const LOCAL = localAvailable();      // Android app: the model runs on the phone, no server
 
 const state = {
   limits: { max_upload_mb: 20, max_seconds: 180 },
@@ -21,6 +23,7 @@ const state = {
 const CONN_TEXT = {
   checking: "Checking server…", online: "Server online", waking: "Waking server…", offline: "Server unreachable",
   error: "Server error", nourl: "No server configured", noconn: "You are offline",
+  device: "On-device model", deviceload: "Preparing model…", deviceerr: "Model failed to load",
 };
 function setConn(s, detail) {
   state.server = s;
@@ -41,8 +44,24 @@ function banner(kind, html) {
 
 let pollTimer = null;
 let wakeStarted = 0;
+async function prepareDevice() {
+  setConn("deviceload", "The model runs on this phone. The first start unpacks it (a few seconds).");
+  showLimits();
+  $("apiinfo").textContent = "On-device analysis · no audio leaves the phone";
+  try {
+    const r = await loadModel();
+    setConn("device", `E7a on this phone (ONNX Runtime, ${r?.threads ?? "?"} threads). No audio leaves the device.`);
+    banner(null);
+  } catch (e) {
+    setConn("deviceerr", String(e?.message || e));
+    banner("err", `The on-device model could not be loaded: ${esc(e?.message || e)}. Restart the app; if it keeps
+      failing, free some storage (the model needs about 130 MB).`);
+  }
+}
+
 async function checkServer(manual = false) {
   clearTimeout(pollTimer);
+  if (LOCAL) { if (manual || state.server !== "device") await prepareDevice(); return; }
   if (!API_BASE) { setConn("nourl"); banner("err", "This build has no API URL. Set <code>VITE_API_BASE_URL</code> and rebuild."); return; }
   if (!navigator.onLine) { setConn("noconn"); banner("err", "You are offline. Connect to the internet to analyse audio."); return; }
   if (manual || state.server === "offline") setConn("checking");
@@ -153,7 +172,7 @@ function clearFile() {
 }
 
 function updateGo() {
-  const ready = !!state.file && !state.busy && ["online", "waking", "checking", "offline"].includes(state.server);
+  const ready = !!state.file && !state.busy && ["online", "waking", "checking", "offline", "device", "deviceload"].includes(state.server);
   $("go").disabled = !ready;
   $("go").textContent = state.server === "waking" ? "Analyse (server is waking up)" : "Analyse recording";
 }
@@ -164,10 +183,26 @@ const STAGE = {
   queue: ["Waiting for the server…", "Queued for a GPU. A sleeping server needs 1–3 minutes to wake up."],
   analyse: ["Analysing…", "WavLM + CNN-BiLSTM is scoring the recording and labelling each 0.16 s."],
 };
-function setStage(k) {
+// on-device stages, shown in the same three step slots
+const LOCAL_STAGE = {
+  decode: ["upload", "Reading the audio…", "Decoding and resampling to 16 kHz on this phone."],
+  load: ["queue", "Preparing the model…", "Opening WavLM + CNN-BiLSTM on this phone."],
+  analyse: ["analyse", "Analysing on this phone…", ""],
+};
+function setStage(k, detail) {
+  if (LOCAL && LOCAL_STAGE[k]) {
+    const [slot, t, s] = LOCAL_STAGE[k];
+    $("ptitle").textContent = t;
+    $("psub").textContent = k === "analyse" && detail
+      ? `${detail.what === "segments" ? "Labelling every 0.16 s (segment model)" : "Scoring the verdict (4-s windows)"}: step ${Math.min(detail.done + 1, detail.total)} of ${detail.total}.` : s;
+    return markStep(slot);
+  }
   const [t, s] = STAGE[k] || ["Working…", ""];
   $("ptitle").textContent = t;
   $("psub").textContent = s;
+  markStep(k);
+}
+function markStep(k) {
   const order = ["upload", "queue", "analyse", "done"];
   const i = order.indexOf(k);
   for (const li of $("steps").children) {
@@ -188,17 +223,23 @@ async function run() {
   const t0 = performance.now();
   const tick = setInterval(() => { $("psub").dataset.t = `${Math.round((performance.now() - t0) / 1000)} s`; }, 500);
   try {
-    if (state.server !== "online") {
-      setStage("queue");
-      await waitOnline(state.abort.signal);
+    let res;
+    if (LOCAL) {
+      res = await analyseLocal(state.file, setStage, state.abort.signal);
+    } else {
+      if (state.server !== "online") {
+        setStage("queue");
+        await waitOnline(state.abort.signal);
+      }
+      res = await analyse(state.file, setStage, state.abort.signal);
     }
-    const res = await analyse(state.file, setStage, state.abort.signal);
     res._roundtrip = (performance.now() - t0) / 1000;
     state.result = res;
     render(res);
   } catch (e) {
-    const kind = e instanceof ApiError ? e.kind : "server";
+    const kind = e instanceof ApiError || e?.kind ? e.kind : LOCAL ? "device" : "server";
     const msg = {
+      device: `This phone couldn't analyse the file: ${esc(e?.message || e)}. If it's an unusual format, convert it to WAV or MP3 and try again.`,
       cancelled: null,
       offline: "You are offline. Connect to the internet and try again.",
       unreachable: "Can't reach the analysis server. It may still be waking up; wait a minute and try again.",
@@ -208,7 +249,7 @@ async function run() {
       server: esc(e.message || "The server had a problem. Try again in a moment."),
     }[kind];
     if (msg) showError(`<b>Analysis failed.</b> ${msg}`);
-    if (kind === "unreachable" || kind === "timeout") checkServer();
+    if (!LOCAL && (kind === "unreachable" || kind === "timeout")) checkServer();
   } finally {
     clearInterval(tick);
     state.busy = false;
@@ -287,7 +328,7 @@ function render(r) {
   const cnt = t.counts || {};
   $("segsum").innerHTML = t.regions
     ? `<span class="chip real">REAL ${Math.round(ps.REAL || 0)}% of speech</span> <span class="chip syn">FAKE ${Math.round(ps.FAKE || 0)}% · ${cnt.FAKE || 0} region(s)</span>`
-    : `<span class="chip mute">segment model unavailable</span>`;
+    : `<span class="chip mute">${r.on_device ? "speech fits in one 4-s window: no timeline" : "segment model unavailable"}</span>`;
 
   // segment table: speech regions from the T1 model
   const regs = (t.regions || []).filter((g) => g.label !== "NO SPEECH");
@@ -297,7 +338,7 @@ function render(r) {
       <td class="mono">${fmtT(g.start_s)}</td><td class="mono">${fmtT(g.end_s)}</td>
       <td><div class="cbar"><div style="width:${100 * g.confidence}%;background:${g.label === "FAKE" ? "var(--syn)" : "var(--real)"}"></div></div><span class="mono">${pct(g.confidence, 0)}</span></td>
       <td><button class="btn ghost xs seg-play" type="button" aria-label="Play ${fmtT(g.start_s)} to ${fmtT(g.end_s)}">▶</button></td></tr>`).join("")
-    : `<tr><td colspan="6" class="mute">No speech found by the segment model.</td></tr>`;
+    : `<tr><td colspan="6" class="mute">${r.on_device ? "The speech fits in one 4-s window, so there is one score for the whole clip." : "No speech found by the segment model."}</td></tr>`;
 
   // trust panel
   const tr = r.trust;
@@ -317,6 +358,7 @@ function render(r) {
     </details>`).join("")
     : `<div class="note">${fake ? "No single region crosses 50% locally: the SYNTHETIC verdict comes from evidence spread over the whole file." : "No part of the recording reaches 50% in the local analysis."}</div>`;
 
+  if (r.on_device && r.temporal?.source !== "t1") $("segdesc").textContent = "Each 1-s step labelled REAL or FAKE from the verdict model's 4-s windows, computed on this phone. Tap the waveform or a row to listen.";
   $("expl").innerHTML = (r.explanation || ["No explanation returned."]).map((x) => `<li>${esc(x)}</li>`).join("");
   if (state.duration == null) { state.duration = r.duration_s; $("fdur") && ($("fdur").textContent = fmtT(r.duration_s)); }
   $("result").hidden = false;
@@ -404,4 +446,5 @@ function wire() {
 document.documentElement.classList.remove("no-js");
 wire();
 initNative();
+if (LOCAL) document.querySelector(".foot span").textContent = "VoiceGuard · WavLM-Base+ + CNN-BiLSTM-Att (E7a) with a 0.16-s segment model, running on this phone";
 checkServer();

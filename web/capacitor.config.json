@@ -25,9 +25,11 @@
       "splashImmersive": false
     },
     "StatusBar": {
-      "style": "DARK",
-      "backgroundColor": "#0a0f1a",
-      "overlaysWebView": false
+      "style": "DARK"
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK"
     }
   }
 }
