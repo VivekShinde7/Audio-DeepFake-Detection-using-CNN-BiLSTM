@@ -170,3 +170,6 @@ runs/
 explanations/
 .vscode/
 runs/logs/
+
+# on-device model (built by scripts/deploy/export_onnx.py, copied by web/scripts/copy-model.mjs)
+*.onnx

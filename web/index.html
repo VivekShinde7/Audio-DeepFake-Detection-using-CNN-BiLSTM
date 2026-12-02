@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0a0f1a">
+  <meta name="description" content="VoiceGuard checks whether a voice recording is real or synthetic, and shows which parts look fake.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' %API_ORIGIN%; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>VoiceGuard · Is this voice real?</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <a class="brand" href="./" aria-label="VoiceGuard home">
+        <img src="./mark.svg" width="30" height="30" alt="">
+        <span>VoiceGuard</span>
+      </a>
+      <button id="conn" class="conn" type="button" data-state="checking" aria-live="polite"
+              title="Connection to the analysis server. Tap to check again.">
+        <span class="dot" aria-hidden="true"></span><span class="txt">Checking server…</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="hdr">
+      <div class="eyebrow">Audio forensics</div>
+      <h1>Is this voice real or synthetic?</h1>
+      <p>Upload a recording. VoiceGuard's WavLM + CNN-BiLSTM model gives a REAL or SYNTHETIC verdict and labels every
+        part of the audio, so you can hear which stretches sound machine-made.</p>
+    </section>
+
+    <div id="banner" class="banner" hidden role="status"></div>
+
+    <section class="panel upload" aria-labelledby="up-h">
+      <h2 id="up-h" class="sr-only">Upload a recording</h2>
+      <label id="drop" class="drop" for="file">
+        <input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.aac">
+        <span class="drop-ic" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        </span>
+        <span class="drop-t"><b>Choose an audio file</b><span class="hide-touch"> or drop it here</span></span>
+        <span class="drop-s" id="limits">WAV, MP3, M4A, FLAC, OGG or AAC · up to 20 MB · up to 3 minutes</span>
+      </label>
+
+      <div id="filecard" class="filecard" hidden>
+        <div class="ib" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </div>
+        <div class="body">
+          <div class="nm" id="fname"></div>
+          <div class="meta" id="fmeta"></div>
+        </div>
+        <button id="clear" class="btn ghost sm" type="button" aria-label="Remove file">Remove</button>
+      </div>
+
+      <div class="actions">
+        <button id="go" class="btn primary" type="button" disabled>Analyse recording</button>
+        <button id="cancel" class="btn ghost" type="button" hidden>Cancel</button>
+      </div>
+
+      <div id="progress" class="loader" hidden aria-live="polite">
+        <div class="bars" aria-hidden="true"><i style="--d:0s"></i><i style="--d:.15s"></i><i style="--d:.3s"></i><i style="--d:.45s"></i><i style="--d:.6s"></i></div>
+        <div>
+          <div class="t" id="ptitle">Uploading…</div>
+          <div class="s" id="psub"></div>
+          <ol class="steps" id="steps">
+            <li data-k="upload">Upload</li><li data-k="queue">Server</li><li data-k="analyse">Analyse</li><li data-k="done">Result</li>
+          </ol>
+        </div>
+      </div>
+
+      <div id="error" class="note err" hidden role="alert"></div>
+    </section>
+
+    <section id="result" hidden>
+      <div id="verdict"></div>
+      <div id="ood" class="note warn" hidden></div>
+
+      <div class="sec">
+        <div class="t"><h3>Segments on the waveform</h3>
+          <div class="s" id="segdesc">Every 0.16 s labelled REAL or FAKE by the segment model. Tap the waveform or a row to listen.</div></div>
+        <div class="m" id="segsum"></div>
+      </div>
+      <div class="panel wave-panel">
+        <div class="wave-wrap">
+          <canvas id="wave" height="160" aria-label="Waveform with real and fake segments"></canvas>
+          <div id="playhead" class="playhead" hidden></div>
+        </div>
+        <div class="wave-axis" id="waxis"></div>
+        <div class="wave-ctl">
+          <button id="play" class="btn ghost sm" type="button" disabled>▶ Play</button>
+          <span class="time" id="ptime">0:00.0</span>
+          <span class="legend"><span class="sw" style="--c:var(--real)"></span>REAL <span class="sw" style="--c:var(--syn)"></span>FAKE <span class="sw" style="--c:var(--grey)"></span>No speech</span>
+        </div>
+        <audio id="audio" preload="auto" hidden></audio>
+      </div>
+
+      <div class="grid2">
+        <div class="panel">
+          <div class="ph">Segment list</div>
+          <div class="tbl-wrap"><table class="tbl" id="segtbl">
+            <thead><tr><th>#</th><th>Label</th><th>From</th><th>To</th><th>Confidence</th><th><span class="sr-only">Play</span></th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+        </div>
+        <div id="trust"></div>
+      </div>
+
+      <div class="sec">
+        <div class="t"><h3>Synthetic score over time</h3>
+          <div class="s">The verdict model's probability on 4-s windows. Above the dashed 50% line the window leans SYNTHETIC.</div></div>
+      </div>
+      <div class="panel"><canvas id="chart" height="240" aria-label="Synthetic probability over time"></canvas></div>
+
+      <div class="sec" id="flag-sec">
+        <div class="t"><h3>Flagged regions</h3>
+          <div class="s">Where the verdict model's local score crosses 50%, with the evidence it found.</div></div>
+      </div>
+      <div id="flagged"></div>
+
+      <div class="sec"><div class="t"><h3>Explanation</h3></div></div>
+      <div class="panel"><ul class="expl" id="expl"></ul></div>
+
+      <p class="disclaimer">Research prototype trained on ASVspoof 2019 (English, studio audio). Every verdict can be
+        wrong; treat it as a hint, never as proof.</p>
+    </section>
+  </main>
+
+  <footer class="foot wrap">
+    <span>VoiceGuard · WavLM-Base+ + CNN-BiLSTM-Att (E7a) with a 0.16-s segment model</span>
+    <span id="apiinfo"></span>
+  </footer>
+  <noscript><p class="wrap">VoiceGuard needs JavaScript to upload and analyse audio.</p></noscript>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
