@@ -64,12 +64,99 @@ API example:
 curl -F "file=@clip.wav" "http://127.0.0.1:8000/predict?timeline=true"
 ```
 
-## Website and Android app (free deployment)
+## Android app (VoiceGuard)
 
-The same detector (E7a verdict + T1 segment labels) can be served for free from a Hugging Face ZeroGPU Space
-(`deploy/hf-space/`), with a static client (`web/`) published on Cloudflare Pages and packaged as an Android app
-with Capacitor (`web/android`, package `com.voiceguard.app`). See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md),
-[ANDROID_SETUP.md](ANDROID_SETUP.md) and [PRODUCTION_SETUP.md](PRODUCTION_SETUP.md).
+The Android app runs both models **on the phone**: E7a gives the REAL / SYNTHETIC verdict and T1 labels every
+0.16 s. It needs no server, no internet connection and no account, and recordings never leave the phone.
+
+The on-phone models were checked against the PyTorch originals:
+- E7a gives the same verdict on 200 of 200 In-the-Wild and ASVspoof eval clips.
+- T1 gives the same label on 99.7% of 0.16-s frames (60 PartialSpoof clips).
+
+**Requirements:** an ARM Android phone (almost every phone; not x86 emulators) running Android 7.0 or newer,
+including Android 15 and 16. It needs about 600 MB of free storage: the app is about 320 MB, and the first launch
+unpacks the models.
+
+### Install the APK
+
+1. Get `VoiceGuard-ondevice.apk`, either from the project's releases or by building it (see below).
+2. Copy it to the phone. Use a USB cable (choose *File transfer*, then copy it to *Download*), Google Drive or
+   Telegram. Gmail can't send it: attachments are limited to 25 MB.
+3. On the phone, open *Files → Downloads* and tap the APK.
+4. If Android blocks it, tap *Settings*, turn on *Allow from this source* and go back.
+5. Tap *Install*. If Play Protect warns about an unknown app, choose *More details → Install anyway*. It warns
+   because the app isn't from the Play Store.
+
+With a USB cable and *USB debugging* turned on, you can install from the PC instead:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build\VoiceGuard-ondevice.apk
+```
+
+### Use it
+
+1. Open **VoiceGuard**. The first launch unpacks the models, which takes a few seconds. The badge at the top
+   then turns green and says **On-device model**.
+2. Tap **Choose an audio file** and pick a recording: WAV, MP3, M4A, FLAC, OGG or AAC, up to 3 minutes.
+3. Tap **Analyse recording**. You get:
+   - the verdict and its probability;
+   - the waveform coloured REAL / FAKE / no speech every 0.16 s;
+   - the score over time;
+   - a segment list you can play;
+   - how far to trust the verdict.
+
+### Build the APK yourself
+
+You need Node.js 22, the Android SDK (platform 36) and a JDK 21 or newer, set up as in
+[ANDROID_SETUP.md](ANDROID_SETUP.md). You also need the trained runs `runs/e7a_wavlm_crnn_s42` and
+`runs/t1_wavlm_crnn_temporal_s42`.
+
+1. Export both models to int8 ONNX. This writes `build/onnx/{e7a,t1}.int8.onnx`, about 245 MB, which is kept out
+   of git:
+
+   ```powershell
+   .venv-torch\Scripts\python scripts\deploy\export_onnx.py
+   ```
+
+2. Check that the ONNX models agree with PyTorch, and that the app's JavaScript pipeline matches the Python one:
+
+   ```powershell
+   .venv-torch\Scripts\python scripts\deploy\check_onnx.py --n 200
+   ```
+
+   ```powershell
+   .venv-torch\Scripts\python scripts\deploy\pipeline_fixture.py
+   ```
+
+   ```powershell
+   node web\scripts\test-pipeline.mjs
+   ```
+
+3. Build the web client and copy it and the models into the Android project:
+
+   ```powershell
+   npm --prefix web install
+   ```
+
+   ```powershell
+   npm --prefix web run android:sync
+   ```
+
+4. Build the signed release APK. Signing needs `web\android\keystore.properties` (see
+   [ANDROID_SETUP.md](ANDROID_SETUP.md)):
+
+   ```powershell
+   cd web\android; .\gradlew.bat assembleRelease; cd ..\..
+   ```
+
+The APK is written to `web\android\app\build\outputs\apk\release\app-release.apk`. Keep the signing key backed
+up: without it you can't build an update that installs over the current app.
+
+### Website (optional)
+
+The same detector can also be served from a Hugging Face ZeroGPU Space (`deploy/hf-space/`), with the static
+client (`web/`) on Cloudflare Pages. The Android app doesn't need this. See
+[DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) and [PRODUCTION_SETUP.md](PRODUCTION_SETUP.md).
 
 ## How it works
 
